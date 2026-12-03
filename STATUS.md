@@ -1,7 +1,7 @@
 # Project Status: FADE
 
 ## Current Phase
-- **Phase 0 — Lock the Foundation** (Task 2 completed; ready for Task 3 upon approval)
+- **Phase 0 — Lock the Foundation** (Task 3a completed; ready for Task 3b upon approval)
 
 ## What's Done
 - **Task 1 — Repo Foundation:**
@@ -11,9 +11,16 @@
   - Added `.github/workflows/secret-scan.yml` running `gitleaks/gitleaks-action@v2` on every `push` and `pull_request` (`fetch-depth: 0`).
   - Added local Node secret scanner `scripts/secret-scan.mjs` (`npm run secret-scan`) scanning tracked/staged files and git history for key patterns and disallowed `.env*` files (and running `gitleaks` automatically if installed).
   - Added minimal `package.json` (`vitest` only, `package-lock.json` committed, `node_modules/` ignored) and `tests/repo-config.test.mjs` verifying foundation docs, `.env.example`, `.gitignore`, zero repo/history secret leaks, and runtime-built synthetic secret detection.
+- **Task 3a — CoinGecko API Feasibility Probe & Watchlist Budget Decision:**
+  - Added and committed `scripts/probe-coingecko.mjs` (capped at 200 requests, 429 backoff, early error abort, zero key output).
+  - Live probe results (`GET /key` + `new_pools` + `/trades` + `/ohlcv/minute` + `simple/token_price`):
+    - Real credits remaining at end of probe: `481,423` (of `500,000` Analyst monthly plan, `500` RPM).
+    - Requests made: `144` (`2` `/key` calls at `0` credits + `142` `/onchain/...` calls consuming `141` credits via `/key` delta; per-request credit headers `unknown`/absent; `0` errors; `0` HTTP 429s at `91.2` RPM).
+    - Pool & gate metrics: `100` `new_pools` pages (`1,979` pools) only reached `1.38h` back (`~4,314` est `≤3h`, `~34,515` est `≤24h`; `248` had `volume_usd.h1 >= $5,000`, `276 >= $4,000`; `links.next` omitted so pagination uses `?page=N`). On the 20 newest pools: `1,178` trades (`cursor` pagination verified), `132` buys `>= $250`, `82` passed the `$5,000` prior-hour 1m OHLCV gate across `3` unique pools, `simple/token_price` returned `19/20` tokens in 1 call.
+  - Locked Dec 3 watchlist & credit budget decision in `SPEC.md`: `N = 60` watchlist pools/cycle, `M = 3` new cards/cycle, `100` target / `130` hard cap credits/cycle (`~81–90` est including resolutions & controls), `120,000` remaining slowdown threshold, `20,000` demo/Wallet Report Card stop reserve, per-cycle Supabase credit logging, visitor CoinGecko isolation (10m-cached/rate-limited Wallet Report Card exception), and `"watching the most active new Solana pools"` UI copy.
 
 ## What's Next
-- **Phase 0 — Task 3:** Probe CoinGecko API rate limits/credit budget (`new_pools` + `pools/{pool}/trades` + `ohlcv/minute`), GitHub Actions cron reliability, and Vercel Free Plan constraints.
+- **Phase 0 — Task 3b:** Probe GitHub Actions 5-minute scheduled cron reliability and Vercel Free Plan limits.
 - **Phase 0 — Task 4:** Re-run backtest for `≤3h` and `3–24h` buckets at 10-minute entry delay (`$5,000` volume gate, max 1 buy/pool/day, decisive outcomes only) and record seed `p` values.
 - **Phase 0 — Task 5:** Scaffold minimal Phase 0 Next.js baseline, run tests and production build, and deploy Phase 0 baseline to Vercel.
 
@@ -22,4 +29,4 @@ _None right now._
 
 ## Known Risks
 - GitHub Actions cron timing unverified
-- CoinGecko credit budget unverified
+- High Solana pool creation rate (`~34,515/day`) prevents scanning all `≤24h` pools; mitigated by `N = 60` / `M = 3` watchlist + `120,000` slowdown / `20,000` stop guards (audit real 24h Supabase credit log in Phase 1)
