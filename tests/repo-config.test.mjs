@@ -126,4 +126,19 @@ describe('Phase 0 repository & environment verification', () => {
     const cgFinding = scanText('runtime-cg', fakeCgKey)[0];
     expect(cgFinding.preview).not.toContain(fakeCgKey);
   });
+
+  it('secret-scan.yml pins gitleaks v8.24.3 with checksum check, full history, read-only perms, and non-zero byte guard', () => {
+    const wfPath = path.join(REPO_ROOT, '.github', 'workflows', 'secret-scan.yml');
+    const yaml = fs.readFileSync(wfPath, 'utf8');
+
+    expect(yaml).toContain('fetch-depth: 0');
+    expect(yaml).toMatch(/permissions:\s*\r?\n\s+contents:\s*read/);
+    expect(yaml).not.toContain('pull_request_target');
+    expect(yaml).not.toContain('gitleaks/gitleaks-action');
+    expect(yaml).toContain('GITLEAKS_VERSION="8.24.3"');
+    expect(yaml).toContain('sha256sum -c -');
+    expect(yaml).toContain('gitleaks" detect --redact -v --exit-code 2');
+    expect(yaml).toContain('BYTES_SCANNED');
+    expect(yaml).toContain('-le 0');
+  });
 });
