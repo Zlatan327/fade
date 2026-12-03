@@ -1,0 +1,13 @@
+{
+  "name": "fade",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "secret-scan": "node scripts/secret-scan.mjs"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
