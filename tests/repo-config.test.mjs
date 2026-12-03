@@ -1,5 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isDisallowedEnvPath, scanRepo, scanText } from '../scripts/secret-scan.mjs';
@@ -141,4 +142,62 @@ describe('Phase 0 repository & environment verification', () => {
     expect(yaml).toContain('BYTES_SCANNED');
     expect(yaml).toContain('-le 0');
   });
+
+  it('catches runtime-built fake keys in a tracked committed file, working-tree edit, and staged file', () => {
+    const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'fade-secret-test-'));
+    const runGit = (args) =>
+      execFileSync('git', args, {
+        cwd: tmpRepo,
+        encoding: 'utf8',
+      });
+
+    try {
+      runGit(['init']);
+      runGit(['config', 'user.name', 'Test User']);
+      runGit(['config', 'user.email', 'test@users.noreply.github.com']);
+
+      const trackedFile = path.join(tmpRepo, 'tracked.txt');
+      fs.writeFileSync(trackedFile, 'clean baseline\n', 'utf8');
+      runGit(['add', 'tracked.txt']);
+      runGit(['commit', '-m', 'init clean']);
+      expect(scanRepo(tmpRepo)).toEqual([]);
+
+      // (a1) Unstaged modification to a tracked, already-committed file
+      const fakeTrackedKey = ['C', 'G-', 'TrackedLeak', '1234567890', 'AbCdEfGh'].join('');
+      fs.writeFileSync(trackedFile, `token=${fakeTrackedKey}\n`, 'utf8');
+      const workingFindings = scanRepo(tmpRepo);
+      expect(workingFindings.some((f) => f.source === 'tracked.txt' && f.rule === 'coingecko-api-key')).toBe(
+        true,
+      );
+
+      // (a2) Committed inside a tracked file + verified in full git history even after later cleanup
+      runGit(['add', 'tracked.txt']);
+      runGit(['commit', '-m', 'commit tracked leak']);
+      const committedFindings = scanRepo(tmpRepo);
+      expect(committedFindings.some((f) => f.source === 'tracked.txt')).toBe(true);
+      expect(committedFindings.some((f) => f.source.startsWith('git:'))).toBe(true);
+
+      // Reset to clean root commit for isolated staged-file check (b)
+      const rootSha = runGit(['rev-list', '--max-parents=0', 'HEAD']).trim();
+      runGit(['reset', '--hard', rootSha]);
+      expect(scanRepo(tmpRepo)).toEqual([]);
+
+      // (b) Staged new file (plus test where working tree is edited back to clean while index still holds leak)
+      const stagedFile = path.join(tmpRepo, 'staged.txt');
+      const fakeStagedKey = ['gh', 'p_', 'StagedLeak0123456789', 'AbCdEfGh'].join('');
+      fs.writeFileSync(stagedFile, `${fakeStagedKey}\n`, 'utf8');
+      runGit(['add', 'staged.txt']);
+      const stagedFindings = scanRepo(tmpRepo);
+      expect(stagedFindings.some((f) => f.source === 'staged.txt' && f.rule === 'github-token')).toBe(true);
+
+      // Working tree cleaned without re-staging -> index blob must still fail scanRepo!
+      fs.writeFileSync(stagedFile, 'cleaned working copy only\n', 'utf8');
+      const indexOnlyFindings = scanRepo(tmpRepo);
+      expect(
+        indexOnlyFindings.some((f) => f.source === 'staged:staged.txt' && f.rule === 'github-token'),
+      ).toBe(true);
+    } finally {
+      fs.rmSync(tmpRepo, { recursive: true, force: true });
+    }
+  }, 15000);
 });

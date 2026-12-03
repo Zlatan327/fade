@@ -201,6 +201,9 @@ export function scanGitHistory(repoRoot) {
 }
 
 function listStagedFiles(repoRoot) {
+  if (!hasCommits(repoRoot)) {
+    return new Set(listTrackedAndStagedFiles(repoRoot));
+  }
   try {
     const raw = execFileSync('git', ['diff', '--cached', '--name-only', '-z'], { cwd: repoRoot });
     return new Set(raw.toString('utf8').split('\0').filter(Boolean));
