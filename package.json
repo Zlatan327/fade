@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "secret-scan": "node scripts/secret-scan.mjs"
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "check:supabase": "node scripts/check-supabase.mjs",
+    "poller:dry-run": "node scripts/poller.mjs --dry-run"
   },
   "devDependencies": {
     "vitest": "^5.1.2"
