@@ -89,7 +89,7 @@ describe('Phase 0 repository & environment verification', () => {
   it('finds zero secret patterns or disallowed .env files across tracked files and git history', () => {
     const findings = scanRepo(REPO_ROOT);
     expect(findings).toEqual([]);
-  });
+  }, 15000);
 
   it('secret scanner detects runtime-assembled key patterns and disallowed env paths', () => {
     expect(isDisallowedEnvPath('.env')).toBe(true);

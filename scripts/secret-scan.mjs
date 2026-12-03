@@ -200,9 +200,19 @@ export function scanGitHistory(repoRoot) {
   return findings;
 }
 
+function listStagedFiles(repoRoot) {
+  try {
+    const raw = execFileSync('git', ['diff', '--cached', '--name-only', '-z'], { cwd: repoRoot });
+    return new Set(raw.toString('utf8').split('\0').filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
 export function scanRepo(repoRoot) {
   const findings = [];
   const files = listTrackedAndStagedFiles(repoRoot);
+  const stagedFiles = listStagedFiles(repoRoot);
 
   for (const relPath of files) {
     if (isDisallowedEnvPath(relPath)) {
@@ -214,7 +224,7 @@ export function scanRepo(repoRoot) {
       });
     }
 
-    // Check working tree content (if file exists on disk) and staged index blob.
+    // Check working tree content (if file exists on disk) and staged index blob if modified in index.
     const fullPath = path.join(repoRoot, relPath);
     let workingContent = null;
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
@@ -225,9 +235,11 @@ export function scanRepo(repoRoot) {
       }
     }
 
-    const stagedContent = readGitBlobIfPresent(repoRoot, `:${relPath}`);
-    if (stagedContent !== null && stagedContent !== workingContent) {
-      findings.push(...scanText(`staged:${relPath}`, stagedContent));
+    if (stagedFiles.has(relPath)) {
+      const stagedContent = readGitBlobIfPresent(repoRoot, `:${relPath}`);
+      if (stagedContent !== null && stagedContent !== workingContent) {
+        findings.push(...scanText(`staged:${relPath}`, stagedContent));
+      }
     }
   }
 
